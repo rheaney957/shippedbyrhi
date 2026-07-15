@@ -60,6 +60,17 @@ const projectsData = [
     githubUrl: 'https://github.com/rheaney957',
   },
   {
+    id: 'shine-net',
+    title: 'Shine.net',
+    description: 'A live events discovery and ticketing platform for Belfast and Northern Ireland, listing shows across clubs, gigs, and comedy nights.',
+    image: '/images/shinenet.png',
+    technologies: ['Next.js', 'TypeScript', 'SWR', 'React'],
+    category: 'Freelance',
+    featured: true,
+    liveUrl: 'https://www.shine.net/',
+    githubUrl: 'https://github.com/rheaney957/shine.net',
+  },
+  {
     id: 'portfolio-website',
     title: 'Portfolio Website',
     description: 'This portfolio site — a modern, responsive website built with React and TypeScript, featuring smooth animations and optimised performance.',
