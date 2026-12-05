@@ -1,0 +1,674 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101114">
+  <title>Pitwall — F1 Live Center</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #101114;
+      --surface: #181a1f;
+      --surface-raised: #202228;
+      --line: #2b2e36;
+      --muted: #969aa5;
+      --text: #f3f4f6;
+      --red: #f04452;
+      --green: #63d69a;
+      --yellow: #f2c46d;
+      --radius: 14px;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+
+    body {
+      margin: 0;
+      min-width: 320px;
+      background:
+        radial-gradient(ellipse at 75% -20%, rgb(240 68 82 / 12%), transparent 34rem),
+        var(--bg);
+      color: var(--text);
+    }
+
+    button, a { font: inherit; }
+    a { color: inherit; }
+
+    .app-shell { max-width: 1560px; margin: 0 auto; padding: 0 30px 34px; }
+    .topbar {
+      height: 74px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--line);
+    }
+    .brand { display: flex; align-items: center; gap: 11px; font-size: 15px; font-weight: 850; letter-spacing: .12em; }
+    .brand-mark { width: 30px; height: 27px; display: grid; place-items: center; color: white; background: var(--red); clip-path: polygon(0 0, 100% 0, 76% 100%, 0 100%); font-size: 12px; }
+    .brand span:last-child { color: var(--muted); font-weight: 600; }
+    .topbar-right { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; }
+    .connection-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 10px rgb(99 214 154 / 50%); }
+
+    .page-heading { display: flex; align-items: end; justify-content: space-between; gap: 20px; padding: 28px 0 22px; }
+    .eyebrow { color: var(--red); font-size: 10px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; }
+    h1 { margin: 7px 0 0; font-size: clamp(24px, 3vw, 36px); letter-spacing: -.045em; line-height: 1.08; }
+    .heading-meta { display: flex; align-items: center; gap: 9px; color: var(--muted); font-size: 12px; }
+    .round-badge { border: 1px solid var(--line); border-radius: 999px; padding: 7px 10px; color: #d7d9de; }
+
+    .session-strip { display: flex; gap: 8px; overflow-x: auto; padding: 0 0 18px; scrollbar-width: thin; }
+    .session-chip {
+      flex: 0 0 auto;
+      min-width: 116px;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--surface);
+      color: var(--text);
+      text-align: left;
+      cursor: pointer;
+    }
+    .session-chip:hover, .session-chip[aria-pressed="true"] { border-color: rgb(240 68 82 / 75%); background: #261b20; }
+    .session-chip strong { display: block; font-size: 12px; }
+    .session-chip span { display: block; margin-top: 5px; color: var(--muted); font-size: 10px; }
+    .state-dot { display: inline-block; width: 6px; height: 6px; margin-right: 5px; border-radius: 50%; background: #737782; vertical-align: 1px; }
+    .state-dot.live { background: var(--red); box-shadow: 0 0 8px rgb(240 68 82 / 70%); }
+    .state-dot.upcoming { background: var(--yellow); }
+
+    .primary-grid { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(310px, .85fr); gap: 16px; }
+    .panel { overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+    .panel-head { min-height: 52px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 16px; border-bottom: 1px solid var(--line); }
+    .panel-title { display: flex; align-items: center; gap: 9px; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+    .panel-kicker { color: var(--muted); font-size: 10px; }
+
+    .broadcast {
+      position: relative;
+      display: grid;
+      min-height: 390px;
+      aspect-ratio: 16 / 9;
+      background: #08090b;
+      place-items: center;
+      overflow: hidden;
+    }
+    .broadcast-frame {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      background: #08090b;
+    }
+    .broadcast-content { position: relative; z-index: 1; width: min(430px, 88%); text-align: center; }
+    .broadcast-icon { width: 55px; height: 55px; display: grid; place-items: center; margin: 0 auto 15px; border: 1px solid #444750; border-radius: 50%; color: #e4e6eb; background: rgb(255 255 255 / 4%); }
+    .broadcast-icon svg { width: 20px; height: 20px; }
+    .broadcast-content h2 { margin: 0 0 8px; font-size: 15px; }
+    .broadcast-content p { margin: 0 auto; max-width: 390px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+    .provider-links { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+    .provider-link, .cam-link {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 37px;
+      padding: 0 13px;
+      border: 1px solid #41444d;
+      border-radius: 8px;
+      background: #22242a;
+      color: var(--text);
+      font-size: 11px;
+      font-weight: 750;
+      text-decoration: none;
+      transition: border-color .15s, background .15s;
+    }
+    .provider-link:hover, .cam-link:hover { border-color: var(--red); background: #2a2024; }
+    .provider-link.primary { border-color: var(--red); background: var(--red); }
+    .provider-link.primary:hover { background: #d93645; }
+    .broadcast-foot { position: absolute; right: 15px; bottom: 13px; left: 15px; display: flex; justify-content: space-between; color: #a4a7b0; font-size: 10px; }
+
+    .channel-controls { display: flex; gap: 7px; overflow-x: auto; padding: 11px 13px; border-top: 1px solid var(--line); scrollbar-width: thin; }
+    .channel-button {
+      flex: 0 0 auto;
+      min-height: 32px;
+      padding: 0 10px;
+      border: 1px solid #383b43;
+      border-radius: 7px;
+      background: #202228;
+      color: #d7d9de;
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .channel-button:hover, .channel-button[aria-pressed="true"] { border-color: var(--red); background: #2a1c21; color: white; }
+    .channel-button:disabled { opacity: .46; cursor: not-allowed; }
+    .pinned-feeds { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 10px; }
+    .pinned-feed { overflow: hidden; border: 1px solid var(--line); border-radius: 9px; background: #101114; }
+    .pinned-feed-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 36px; padding: 0 10px; border-bottom: 1px solid var(--line); }
+    .pinned-feed-head strong { font-size: 10px; }
+    .pinned-feed-head span { color: var(--muted); font-size: 9px; }
+    .pinned-feed-screen { position: relative; aspect-ratio: 16 / 9; background: #08090b; }
+    .pinned-feed-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #08090b; }
+    .pinned-feed-placeholder { position: absolute; inset: 0; display: grid; place-items: center; padding: 12px; color: var(--muted); font-size: 10px; text-align: center; }
+    .onboard-panel { min-width: 0; }
+    .onboard-select {
+      width: min(52%, 220px);
+      min-height: 34px;
+      padding: 0 9px;
+      border: 1px solid #383b43;
+      border-radius: 7px;
+      background: #202228;
+      color: var(--text);
+      font-size: 10px;
+    }
+    .onboard-frame-wrap { position: relative; min-height: 130px; aspect-ratio: 16 / 9; overflow: hidden; background: #08090b; }
+    .onboard-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #08090b; }
+    .onboard-empty { position: absolute; inset: 0; display: grid; place-items: center; padding: 12px; color: var(--muted); font-size: 10px; text-align: center; }
+
+    .data-channel-feed { margin-top: 16px; }
+    .lower-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; margin-top: 16px; }
+    .empty-state { min-height: 195px; display: grid; place-content: center; padding: 25px; text-align: center; }
+    .empty-state strong { font-size: 13px; }
+    .empty-state p { max-width: 400px; margin: 7px auto 0; color: var(--muted); font-size: 11px; line-height: 1.55; }
+
+    .schedule-panel { min-height: 260px; }
+    .schedule-list { max-height: 205px; overflow: auto; }
+    .schedule-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 15px; border-bottom: 1px solid var(--line); }
+    .schedule-row:last-child { border-bottom: 0; }
+    .schedule-row strong { display: block; font-size: 11px; }
+    .schedule-row span { display: block; margin-top: 4px; color: var(--muted); font-size: 10px; }
+    .schedule-time { flex: 0 0 auto; color: #d7d9de !important; text-align: right; }
+    .error-banner { display: none; margin-bottom: 14px; padding: 10px 12px; border: 1px solid #57333a; border-radius: 9px; background: #281a1e; color: #f1a2a9; font-size: 11px; }
+    .footer { display: flex; justify-content: space-between; gap: 16px; padding-top: 17px; color: #747782; font-size: 10px; }
+
+    @media (max-width: 900px) {
+      .primary-grid, .lower-grid { grid-template-columns: minmax(0, 1fr); }
+      .broadcast { min-height: 330px; }
+    }
+    @media (max-width: 560px) {
+      .app-shell { padding: 0 14px 24px; }
+      .topbar { height: 61px; }
+      .page-heading { align-items: start; flex-direction: column; gap: 11px; padding: 22px 0 16px; }
+      .heading-meta { width: 100%; justify-content: space-between; }
+      .broadcast { min-height: 310px; aspect-ratio: auto; }
+      .pinned-feeds { grid-template-columns: minmax(0, 1fr); }
+      .footer { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand" aria-label="Pitwall live center">
+        <span class="brand-mark">P</span>
+        <span>PITWALL</span>
+        <span>/ LIVE CENTER</span>
+      </div>
+      <div class="topbar-right"><span class="connection-dot" id="connectionDot"></span><span id="connectionLabel">Connecting to schedule</span></div>
+    </header>
+
+    <main>
+      <section class="page-heading" aria-labelledby="eventTitle">
+        <div>
+          <div class="eyebrow">Formula 1 · Race control</div>
+          <h1 id="eventTitle">Loading the race weekend…</h1>
+        </div>
+        <div class="heading-meta">
+          <span id="sessionHeading">Finding next session</span>
+          <span class="round-badge" id="sessionStatus"><i class="state-dot"></i>Loading</span>
+        </div>
+      </section>
+
+      <div class="error-banner" id="errorBanner" role="status"></div>
+      <nav class="session-strip" id="sessionStrip" aria-label="Formula 1 sessions"></nav>
+
+      <section class="primary-grid" aria-label="Session feeds">
+        <article class="panel">
+          <div class="panel-head">
+            <div class="panel-title"><span class="state-dot" id="feedDot"></span><span>Session broadcast</span></div>
+            <span class="panel-kicker" id="broadcastLabel">Official provider access</span>
+          </div>
+          <div class="broadcast">
+            <iframe class="broadcast-frame" id="broadcastFrame" title="RacingLap live session stream" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen hidden></iframe>
+            <div class="broadcast-content">
+              <div class="broadcast-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none"><path d="M8 5.8v12.4L18 12 8 5.8Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+              </div>
+              <h2 id="broadcastEmptyTitle">Loading live feeds</h2>
+              <p id="broadcastEmptyDetail">RacingLap stream channels will appear when the session is available.</p>
+              <div class="provider-links">
+                <a class="provider-link primary" id="racinglapEventLink" href="https://racinglap.net/live" target="_blank" rel="noopener noreferrer">Open on RacingLap <span aria-hidden="true">&nbsp;↗</span></a>
+              </div>
+            </div>
+            <div class="broadcast-foot"><span id="broadcastChannelName">RacingLap embed</span><span>16:9</span></div>
+          </div>
+          <nav class="channel-controls" id="channelControls" aria-label="Session feed channels"></nav>
+        </article>
+        <aside class="pinned-feeds" id="pinnedFeeds" aria-label="Driver tracker and onboard feed">
+          <article class="pinned-feed" data-pinned-feed="Driver Tracker">
+            <div class="pinned-feed-head"><strong>Driver Tracker</strong><span>Companion feed</span></div>
+            <div class="pinned-feed-screen">
+              <iframe class="pinned-feed-frame" title="RacingLap Driver Tracker feed" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen hidden></iframe>
+              <div class="pinned-feed-placeholder">Waiting for Driver Tracker feed</div>
+            </div>
+          </article>
+          <article class="panel onboard-panel">
+            <div class="panel-head">
+              <div class="panel-title">Driver cam &amp; team radio</div>
+              <select class="onboard-select" id="onboardSelect" aria-label="Select driver onboard camera">
+                <option value="">No onboard feeds available</option>
+              </select>
+            </div>
+            <div class="onboard-frame-wrap">
+              <iframe class="onboard-frame" id="onboardFrame" title="RacingLap driver onboard and team radio" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen hidden></iframe>
+              <div class="onboard-empty" id="onboardEmpty">Onboard feeds appear here when available for the selected session.</div>
+            </div>
+          </article>
+        </aside>
+      </section>
+
+      <article class="pinned-feed data-channel-feed" data-pinned-feed="Data Channel">
+        <div class="pinned-feed-head"><strong>Data Channel</strong><span>Companion feed</span></div>
+        <div class="pinned-feed-screen">
+          <iframe class="pinned-feed-frame" title="RacingLap Data Channel feed" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen hidden></iframe>
+          <div class="pinned-feed-placeholder">Waiting for Data Channel feed</div>
+        </div>
+      </article>
+
+      <section class="lower-grid" aria-label="Weekend schedule">
+        <article class="panel schedule-panel">
+          <div class="panel-head">
+            <div class="panel-title">Weekend schedule</div>
+            <span class="panel-kicker" id="scheduleRefresh">Loading</span>
+          </div>
+          <div class="schedule-list" id="scheduleList" aria-live="polite">
+            <div class="empty-state"><div><strong>Loading sessions…</strong></div></div>
+          </div>
+        </article>
+      </section>
+
+    </main>
+    <footer class="footer"><span>PITWALL · Personal race weekend dashboard</span><span>Schedule refreshes automatically · All session times shown in your local timezone</span></footer>
+  </div>
+
+  <script>
+    const SCHEDULE_URL = "https://racinglap.net/api/v1/schedule.json";
+    const REFRESH_MS = 30_000;
+    const STREAMS_REFRESH_MS = 10_000;
+    let f1Events = [];
+    let selectedEventId = null;
+    let activeEvent = null;
+    let streamEvents = [];
+    let mainChannels = [];
+    let onboardChannels = [];
+    let currentMainEmbed = "";
+    let currentOnboardEmbed = "";
+    const elements = {
+      title: document.querySelector("#eventTitle"),
+      heading: document.querySelector("#sessionHeading"),
+      status: document.querySelector("#sessionStatus"),
+      strip: document.querySelector("#sessionStrip"),
+      schedule: document.querySelector("#scheduleList"),
+      refresh: document.querySelector("#scheduleRefresh"),
+      error: document.querySelector("#errorBanner"),
+      connection: document.querySelector("#connectionLabel"),
+      dot: document.querySelector("#connectionDot"),
+      feedDot: document.querySelector("#feedDot"),
+      broadcastFrame: document.querySelector("#broadcastFrame"),
+      broadcastTitle: document.querySelector("#broadcastEmptyTitle"),
+      broadcastDetail: document.querySelector("#broadcastEmptyDetail"),
+      broadcastChannelName: document.querySelector("#broadcastChannelName"),
+      eventLink: document.querySelector("#racinglapEventLink"),
+      channelControls: document.querySelector("#channelControls"),
+      pinnedFeeds: document.querySelectorAll(".pinned-feed"),
+      onboardSelect: document.querySelector("#onboardSelect"),
+      onboardFrame: document.querySelector("#onboardFrame"),
+      onboardEmpty: document.querySelector("#onboardEmpty"),
+      broadcastContent: document.querySelector(".broadcast-content"),
+    };
+
+    function formatDate(value, options = { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) {
+      if (!value) return "Time TBC";
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return "Time TBC";
+      return new Intl.DateTimeFormat(undefined, options).format(date);
+    }
+
+    function sortEvents(events) {
+      return [...events].sort((a, b) => new Date(a.start) - new Date(b.start));
+    }
+
+    function chooseDefaultEvent(events) {
+      return events.find(event => event.state === "live")
+        || events.find(event => event.state === "upcoming")
+        || [...events].reverse()[0];
+    }
+
+    function isAllowedEmbed(value) {
+      try {
+        const url = new URL(value);
+        return url.protocol === "https:" && url.hostname === "weellz.live";
+      } catch {
+        return false;
+      }
+    }
+
+    function channelOpenTime(channel) {
+      if (!channel.opens) return null;
+      const opensAt = new Date(channel.opens);
+      return Number.isNaN(opensAt.getTime()) ? null : opensAt;
+    }
+
+    function channelIsOpen(channel) {
+      const opensAt = channelOpenTime(channel);
+      return !opensAt || opensAt.getTime() <= Date.now();
+    }
+
+    function updateFrame(frame, url, currentUrl) {
+      if (!isAllowedEmbed(url)) return currentUrl;
+      frame.hidden = false;
+      if (frame.src !== url) frame.src = url;
+      return url;
+    }
+
+    function selectMainChannel(channel, embed = channel.embed, label = channel.name) {
+      if (!isAllowedEmbed(embed) || !channelIsOpen(channel)) return;
+      currentMainEmbed = updateFrame(elements.broadcastFrame, embed, currentMainEmbed);
+      elements.broadcastTitle.hidden = true;
+      elements.broadcastDetail.hidden = true;
+      elements.eventLink.hidden = true;
+      elements.broadcastContent.hidden = true;
+      elements.broadcastChannelName.textContent = label;
+      elements.channelControls.querySelectorAll(".channel-button").forEach(button => {
+        button.setAttribute("aria-pressed", String(button.dataset.embed === embed));
+      });
+    }
+
+    function selectOnboardChannel(index) {
+      const channel = onboardChannels[index];
+      if (!channel || !isAllowedEmbed(channel.embed) || !channelIsOpen(channel)) {
+        currentOnboardEmbed = "";
+        elements.onboardFrame.removeAttribute("src");
+        elements.onboardFrame.hidden = true;
+        elements.onboardEmpty.hidden = false;
+        const opensAt = channel && channelOpenTime(channel);
+        elements.onboardEmpty.textContent = opensAt
+          ? `${channel.name} feed opens ${formatDate(opensAt.toISOString())}.`
+          : "No onboard feeds available for this session.";
+        return;
+      }
+      currentOnboardEmbed = updateFrame(elements.onboardFrame, channel.embed, currentOnboardEmbed);
+      elements.onboardEmpty.hidden = true;
+    }
+
+    function renderPinnedFeeds(channels) {
+      for (const card of elements.pinnedFeeds) {
+        const name = card.dataset.pinnedFeed;
+        const channel = channels.find(candidate => candidate.name === name && !candidate.onboard && isAllowedEmbed(candidate.embed));
+        const frame = card.querySelector(".pinned-feed-frame");
+        const placeholder = card.querySelector(".pinned-feed-placeholder");
+
+        if (channel && channelIsOpen(channel)) {
+          updateFrame(frame, channel.embed, frame.src);
+          placeholder.hidden = true;
+        } else {
+          frame.removeAttribute("src");
+          frame.hidden = true;
+          placeholder.hidden = false;
+          const opensAt = channel && channelOpenTime(channel);
+          placeholder.textContent = opensAt
+            ? `${name} feed opens ${formatDate(opensAt.toISOString())}.`
+            : `${name} is not listed for this session.`;
+        }
+      }
+    }
+
+    function renderFeeds(event) {
+      const stream = streamEvents.find(candidate => candidate.id === event.id);
+      const sameSession = elements.channelControls.dataset.eventId === event.id;
+      const previousMainEmbed = sameSession ? currentMainEmbed : "";
+      const previousOnboardEmbed = sameSession ? currentOnboardEmbed : "";
+      elements.channelControls.replaceChildren();
+      elements.channelControls.dataset.eventId = event.id;
+      const sessionChannels = stream?.channels || [];
+      renderPinnedFeeds(sessionChannels);
+      mainChannels = sessionChannels.filter(channel =>
+        !channel.onboard
+        && channel.name !== "Driver Tracker"
+        && channel.name !== "Data Channel"
+        && isAllowedEmbed(channel.embed),
+      );
+      onboardChannels = sessionChannels.filter(channel => channel.onboard && isAllowedEmbed(channel.embed));
+
+      const eventPage = stream?.page;
+      const safeEventPage = (() => {
+        try {
+          const url = new URL(eventPage);
+          return url.protocol === "https:" && url.hostname === "racinglap.net" ? url.href : "https://racinglap.net/";
+        } catch {
+          return "https://racinglap.net/";
+        }
+      })();
+      elements.eventLink.href = safeEventPage;
+      elements.channelControls.hidden = mainChannels.length === 0;
+
+      for (const channel of mainChannels) {
+        const button = document.createElement("button");
+        const opensAt = channelOpenTime(channel);
+        button.type = "button";
+        button.className = "channel-button";
+        button.dataset.embed = channel.embed;
+        button.textContent = `${channel.name}${channel.language ? ` · ${channel.language.toUpperCase()}` : ""}`;
+        button.disabled = !channelIsOpen(channel);
+        if (opensAt && !channelIsOpen(channel)) {
+          button.title = `Feed opens ${formatDate(opensAt.toISOString())}`;
+        }
+        button.setAttribute("aria-pressed", "false");
+        button.addEventListener("click", () => selectMainChannel(channel));
+        elements.channelControls.append(button);
+
+        for (const backup of channel.backups || []) {
+          if (!isAllowedEmbed(backup)) continue;
+          const backupButton = document.createElement("button");
+          backupButton.type = "button";
+          backupButton.className = "channel-button";
+          backupButton.dataset.embed = backup;
+          backupButton.textContent = `${channel.name} · Backup`;
+          backupButton.title = `Use backup player for ${channel.name}`;
+          backupButton.disabled = !channelIsOpen(channel);
+          backupButton.setAttribute("aria-pressed", "false");
+          backupButton.addEventListener("click", () => selectMainChannel(channel, backup, `${channel.name} · Backup`));
+          elements.channelControls.append(backupButton);
+        }
+      }
+
+      elements.onboardSelect.replaceChildren();
+      onboardChannels.forEach((channel, index) => {
+        const option = document.createElement("option");
+        const opensAt = channelOpenTime(channel);
+        option.value = String(index);
+        option.textContent = channelIsOpen(channel)
+          ? channel.name
+          : `${channel.name} · opens ${formatDate(opensAt.toISOString())}`;
+        option.disabled = !channelIsOpen(channel);
+        elements.onboardSelect.append(option);
+      });
+      elements.onboardSelect.disabled = onboardChannels.length === 0;
+      if (!onboardChannels.length) {
+        currentOnboardEmbed = "";
+        elements.onboardFrame.removeAttribute("src");
+        elements.onboardFrame.hidden = true;
+        elements.onboardEmpty.hidden = false;
+        elements.onboardEmpty.textContent = stream
+          ? "No onboard or team-radio feeds are listed for this session."
+          : "RacingLap has no live onboard feed for this session.";
+      } else {
+        const preservedIndex = onboardChannels.findIndex(channel => channel.embed === previousOnboardEmbed && channelIsOpen(channel));
+        const defaultIndex = onboardChannels.findIndex(channel => channelIsOpen(channel));
+        const selectedIndex = preservedIndex >= 0 ? preservedIndex : defaultIndex;
+        if (selectedIndex >= 0) {
+          elements.onboardSelect.value = String(selectedIndex);
+          selectOnboardChannel(selectedIndex);
+        } else {
+          selectOnboardChannel(0);
+        }
+      }
+      elements.onboardSelect.onchange = () => selectOnboardChannel(Number(elements.onboardSelect.value));
+
+      if (previousMainEmbed) {
+        const existing = mainChannels.find(channel => channel.embed === previousMainEmbed);
+        const backup = mainChannels.find(channel => (channel.backups || []).includes(previousMainEmbed));
+        if (existing && channelIsOpen(existing)) {
+          selectMainChannel(existing);
+        } else if (backup && channelIsOpen(backup)) {
+          selectMainChannel(backup, previousMainEmbed, `${backup.name} · Backup`);
+        }
+      }
+      if (!currentMainEmbed || !mainChannels.some(channel =>
+        channel.embed === currentMainEmbed || (channel.backups || []).includes(currentMainEmbed),
+      )) {
+        currentMainEmbed = "";
+        elements.broadcastFrame.removeAttribute("src");
+        elements.broadcastFrame.hidden = true;
+      }
+      if (!currentMainEmbed) {
+        elements.broadcastContent.hidden = false;
+        const defaultChannel = mainChannels.find(channel => channel.name === "International Feed" && channelIsOpen(channel))
+          || mainChannels.find(channel => channel.name === "F1 TV" && channelIsOpen(channel))
+          || mainChannels.find(channel => channel.name === "Sky Sports" && channelIsOpen(channel))
+          || mainChannels.find(channel => channelIsOpen(channel));
+        if (defaultChannel) {
+          selectMainChannel(defaultChannel);
+        } else {
+          elements.broadcastContent.hidden = false;
+          elements.broadcastTitle.hidden = false;
+          elements.broadcastDetail.hidden = false;
+          elements.eventLink.hidden = false;
+          elements.broadcastTitle.textContent = stream ? "Feed opens later" : "No live feed listed";
+          elements.broadcastDetail.textContent = stream
+            ? "The listed channels are not open yet. Check back closer to session time."
+            : "RacingLap does not currently list a live feed for this session. Open its session page to check availability.";
+          elements.broadcastChannelName.textContent = "RacingLap stream";
+        }
+      }
+    }
+
+    function renderSelectedEvent(event) {
+      if (!event) return;
+      selectedEventId = event.id;
+      elements.title.textContent = event.weekend;
+      elements.heading.textContent = event.session;
+      const status = event.state || "upcoming";
+      const label = status.charAt(0).toUpperCase() + status.slice(1);
+      elements.status.innerHTML = `<i class="state-dot ${status}" aria-hidden="true"></i>${label}`;
+      elements.feedDot.className = `state-dot ${status}`;
+      document.querySelector("#broadcastLabel").textContent = status === "live" ? "Session in progress" : "Official provider access";
+      document.querySelectorAll(".session-chip").forEach(button => {
+        button.setAttribute("aria-pressed", String(button.dataset.eventId === event.id));
+      });
+      renderFeeds(event);
+      activeEvent = event;
+    }
+
+    function renderSessions(events) {
+      elements.strip.replaceChildren();
+      const sessions = sortEvents(events);
+      for (const event of sessions) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "session-chip";
+        button.dataset.eventId = event.id;
+        button.setAttribute("aria-pressed", String(event.id === selectedEventId));
+
+        const name = document.createElement("strong");
+        name.textContent = event.session;
+        const time = document.createElement("span");
+        const dot = document.createElement("i");
+        dot.className = `state-dot ${event.state || ""}`;
+        dot.setAttribute("aria-hidden", "true");
+        time.append(dot, document.createTextNode(formatDate(event.start)));
+        button.append(name, time);
+        button.addEventListener("click", () => renderSelectedEvent(event));
+        elements.strip.append(button);
+      }
+    }
+
+    function renderWeekendSchedule(events, selected) {
+      const weekendEvents = sortEvents(events.filter(event => event.weekend === selected.weekend));
+      elements.schedule.replaceChildren();
+      for (const event of weekendEvents) {
+        const row = document.createElement("div");
+        row.className = "schedule-row";
+        const details = document.createElement("div");
+        const title = document.createElement("strong");
+        title.textContent = event.session;
+        const state = document.createElement("span");
+        const dot = document.createElement("i");
+        dot.className = `state-dot ${event.state || ""}`;
+        dot.setAttribute("aria-hidden", "true");
+        state.append(dot, document.createTextNode((event.state || "upcoming").toUpperCase()));
+        details.append(title, state);
+
+        const time = document.createElement("span");
+        time.className = "schedule-time";
+        time.textContent = formatDate(event.start, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+        row.append(details, time);
+        elements.schedule.append(row);
+      }
+      elements.refresh.textContent = `Updated ${new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(new Date())}`;
+    }
+
+    function render(events) {
+      f1Events = sortEvents(events.filter(event => event.series?.key === "f1"));
+      if (!f1Events.length) {
+        throw new Error("The schedule loaded, but no Formula 1 sessions were listed.");
+      }
+      const selected = f1Events.find(event => event.id === selectedEventId) || chooseDefaultEvent(f1Events);
+      renderSessions(f1Events);
+      renderSelectedEvent(selected);
+      renderWeekendSchedule(f1Events, selected);
+    }
+
+    async function fetchLocalJson(path) {
+      const response = await fetch(path, { cache: "no-store" });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || `Local data service returned ${response.status}.`);
+      return payload;
+    }
+
+    async function loadStreams() {
+      try {
+        const payload = await fetchLocalJson("/api/streams");
+        streamEvents = Array.isArray(payload.events) ? payload.events : [];
+        if (activeEvent) renderFeeds(activeEvent);
+      } catch (error) {
+        streamEvents = [];
+        if (activeEvent) renderFeeds(activeEvent);
+        elements.broadcastTitle.textContent = "RacingLap feeds unavailable";
+        elements.broadcastDetail.textContent = error.message;
+      }
+    }
+
+    async function loadSchedule() {
+      try {
+        const response = await fetch(SCHEDULE_URL, { cache: "no-store" });
+        if (!response.ok) throw new Error(`Schedule request failed (${response.status}).`);
+        const payload = await response.json();
+        if (!Array.isArray(payload.events)) throw new Error("The schedule response did not contain an events list.");
+        render(payload.events);
+        elements.error.style.display = "none";
+        elements.connection.textContent = "Schedule connected";
+        elements.dot.style.background = "var(--green)";
+      } catch (error) {
+        elements.error.textContent = `${error.message} Check your connection or open this page from a local web server if your browser blocks file access.`;
+        elements.error.style.display = "block";
+        elements.connection.textContent = "Schedule unavailable";
+        elements.dot.style.background = "var(--red)";
+        elements.refresh.textContent = "Retrying shortly";
+      }
+    }
+
+    loadStreams();
+    loadSchedule();
+    window.setInterval(loadSchedule, REFRESH_MS);
+    window.setInterval(loadStreams, STREAMS_REFRESH_MS);
+  </script>
+</body>
+</html>
