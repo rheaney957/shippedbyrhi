@@ -23,3 +23,15 @@ these companion feeds.
 Stream URLs are played in the `weellz.live` iframe URLs supplied by RacingLap.
 Their availability, ads, and playback rules remain controlled by RacingLap and
 its player.
+
+## Cloudflare Pages API
+
+The static page requests `GET /api/streams`. For Cloudflare Pages, copy
+`functions/api/streams.js` into the repository's Functions directory at
+`functions/api/streams.js` (at the Pages project root, alongside the existing
+`pitwall/` directory). Pages deploys the function with the site and serves it
+at `https://shippedbyrhi.com/api/streams`.
+
+The function proxies RacingLap's public streams endpoint, caches successful
+responses for 10 seconds, and returns JSON errors if the upstream request
+fails. No secrets or environment variables are required.
